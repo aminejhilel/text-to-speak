@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/api/ttsapi.ts","./src/components/historypanel.tsx","./src/components/voiceclonepanel.tsx","./src/components/voicelibrary.tsx","./src/components/waveformplayer.tsx","./src/types/tts.ts"],"version":"5.6.3"}
