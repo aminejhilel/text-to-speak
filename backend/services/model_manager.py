@@ -207,46 +207,61 @@ class ModelManager:
                     )
                 )
 
-        # 3. Meta MMS-TTS Arabic / Darija VITS (Male + Female-Adapted)
+        # 3. Meta MMS-TTS Arabic / Darija VITS (Male + Female + Deep + Soft across ary & ar)
         if (MMS_ARA_DIR / "config.json").exists():
-            vid = "mms:mms-tts-ara"
-            voices.append(
-                VoiceInfo(
-                    id=vid,
-                    name="MMS Darija & Arabic (VITS)",
-                    engine="mms",
-                    language="ary",
-                    language_name="Moroccan Darija / Arabic",
-                    accent="Maghreb / MSA",
-                    gender="male",
-                    style="Direct Character VITS",
-                    characteristics=["darija-optimized", "offline", "natural-vowels"],
-                    supported_emotions=ALL_EMOTIONS,
-                    is_cloned=False,
-                    is_favorite=vid in self._favorites,
-                    sample_rate=16000,
-                    installed=True,
+            mms_profiles = [
+                ("mms:mms-tts-ara", "Youssef — Darija (VITS)", "ary", "Moroccan Darija", "Maghreb", "male", "Direct Character VITS", ["darija-optimized", "natural-vowels", "offline"]),
+                ("mms:mms-tts-ara-female", "Salma — Darija Female (VITS)", "ary", "Moroccan Darija", "Maghreb", "female", "Female-Adapted VITS", ["darija-optimized", "female-adapted", "offline"]),
+                ("mms:mms-tts-ara-warm", "Karim — Darija Deep (VITS)", "ary", "Moroccan Darija", "Maghreb", "male", "Deep Narrator VITS", ["darija-optimized", "deep", "narrator"]),
+                ("mms:mms-tts-ara-soft", "Nadia — Darija Soft (VITS)", "ary", "Moroccan Darija", "Maghreb", "female", "Soft & Calm VITS", ["darija-optimized", "soft", "calm"]),
+                ("mms:ar-msa-male", "Omar — Arabic MSA (VITS)", "ar", "Arabic (MSA)", "MSA", "male", "Direct Character VITS", ["msa", "natural-vowels", "offline"]),
+                ("mms:ar-msa-female", "Amina — Arabic Female (VITS)", "ar", "Arabic (MSA)", "MSA", "female", "Female-Adapted VITS", ["msa", "female-adapted", "offline"]),
+            ]
+            for vid, vname, vlang, vlname, vaccent, vgender, vstyle, vchars in mms_profiles:
+                voices.append(
+                    VoiceInfo(
+                        id=vid,
+                        name=vname,
+                        engine="mms",
+                        language=vlang,
+                        language_name=vlname,
+                        accent=vaccent,
+                        gender=vgender,  # type: ignore[arg-type]
+                        style=vstyle,
+                        characteristics=vchars,
+                        supported_emotions=ALL_EMOTIONS,
+                        is_cloned=False,
+                        is_favorite=vid in self._favorites,
+                        sample_rate=16000,
+                        installed=True,
+                    )
                 )
-            )
-            vid_f = "mms:mms-tts-ara-female"
-            voices.append(
-                VoiceInfo(
-                    id=vid_f,
-                    name="MMS Darija & Arabic Female (VITS)",
-                    engine="mms",
-                    language="ary",
-                    language_name="Moroccan Darija / Arabic",
-                    accent="Maghreb / MSA",
-                    gender="female",
-                    style="Female-Adapted VITS",
-                    characteristics=["darija-optimized", "female-adapted", "offline"],
-                    supported_emotions=ALL_EMOTIONS,
-                    is_cloned=False,
-                    is_favorite=vid_f in self._favorites,
-                    sample_rate=16000,
-                    installed=True,
+
+        # 3b. Additional Piper Arabic (ar_JO) Female & Deep Narrator voices when installed
+        if (PIPER_DIR / "ar_JO-kareem-medium.onnx").exists():
+            piper_ar_extras = [
+                ("piper:ar_JO-kareem-female", "Layla (AR Female)", "female", "Female-Adapted VITS", ["clear", "female-adapted", "offline"]),
+                ("piper:ar_JO-kareem-deep", "Tariq (AR Deep)", "male", "Deep Narrator VITS", ["deep", "narrator", "offline"]),
+            ]
+            for vid, vname, vgender, vstyle, vchars in piper_ar_extras:
+                voices.append(
+                    VoiceInfo(
+                        id=vid,
+                        name=vname,
+                        engine="piper",
+                        language="ar",
+                        language_name="Arabic (MSA)",
+                        accent="JO / MSA",
+                        gender=vgender,  # type: ignore[arg-type]
+                        style=vstyle,
+                        characteristics=vchars,
+                        supported_emotions=ALL_EMOTIONS,
+                        is_cloned=False,
+                        is_favorite=vid in self._favorites,
+                        sample_rate=22050,
+                        installed=True,
+                    )
                 )
-            )
 
         # 4. Cloned voice profiles (consent-verified)
         for prof in list_cloned_voices():
@@ -359,6 +374,14 @@ class ModelManager:
 
         if effective_voice_id.startswith("piper:"):
             stem = effective_voice_id.split(":", 1)[1]
+            if stem == "ar_JO-kareem-female":
+                stem = "ar_JO-kareem-medium"
+                extra_pitch += 4.3
+                extra_warmth -= 1.2
+            elif stem == "ar_JO-kareem-deep":
+                stem = "ar_JO-kareem-medium"
+                extra_pitch -= 2.2
+                extra_warmth += 1.6
             piper_voice = self.get_piper(stem)
             length_scale = 1.0 / float(np.clip(speed, 0.5, 2.0))
             syn_cfg = SynthesisConfig(
@@ -377,7 +400,14 @@ class ModelManager:
             audio = resample_audio(raw, sr, TARGET_SAMPLE_RATE)
             return audio, TARGET_SAMPLE_RATE, extra_pitch, extra_warmth
 
-        if effective_voice_id in ("mms:mms-tts-ara", "mms:mms-tts-ara-female"):
+        if effective_voice_id in (
+            "mms:mms-tts-ara",
+            "mms:mms-tts-ara-female",
+            "mms:mms-tts-ara-warm",
+            "mms:mms-tts-ara-soft",
+            "mms:ar-msa-male",
+            "mms:ar-msa-female",
+        ):
             import torch
 
             mms_model, mms_tok = self.get_mms_ara()
@@ -387,9 +417,15 @@ class ModelManager:
                 waveform = mms_model(**inputs).waveform[0].cpu().numpy().astype(np.float32)
             sr = int(getattr(mms_model.config, "sampling_rate", 16000))
             audio = resample_audio(waveform, sr, TARGET_SAMPLE_RATE)
-            if effective_voice_id == "mms:mms-tts-ara-female":
+            if effective_voice_id in ("mms:mms-tts-ara-female", "mms:ar-msa-female"):
                 extra_pitch += 4.2
                 extra_warmth -= 1.2
+            elif effective_voice_id == "mms:mms-tts-ara-soft":
+                extra_pitch += 3.2
+                extra_warmth += 0.5
+            elif effective_voice_id == "mms:mms-tts-ara-warm":
+                extra_pitch -= 2.0
+                extra_warmth += 1.5
             return audio, TARGET_SAMPLE_RATE, extra_pitch, extra_warmth
 
         raise RuntimeError(f"Unsupported voice ID '{effective_voice_id}'.")
