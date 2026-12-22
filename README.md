@@ -1,5 +1,5 @@
 # VoxNeural AI — Advanced Neural Text-to-Speech Studio
-------
+----
 
 A modular, local-first AI Text-to-Speech (TTS) system combining **Kokoro-82M (ONNX)** and **Piper VITS** neural speech engines with intelligent multilingual preprocessing, Moroccan Darija (Arabic & Arabizi) support, 12 emotion & expressiveness presets, consent-gated voice cloning, and a modern React + TypeScript + Tailwind CSS studio interface.
 
